@@ -30,7 +30,7 @@
   .controls { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .col { flex-direction: column; align-items: stretch; }
   .col label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-  input[type=text], input[type=url], select {
+  input[type=text], input[type=url], input[type=number], select {
     font-size: 13px; padding: 6px; border: 1px solid #ccc; border-radius: 6px;
   }
   input[type=file] { font-size: 13px; }
@@ -38,6 +38,7 @@
     padding: 6px 14px; border: none; border-radius: 6px;
     background: #2563eb; color: #fff; font-size: 14px; cursor: pointer;
   }
+  button:disabled { background: #9ca3af; cursor: default; }
   button.sub { background: #6b7280; }
   a.btn-link {
     display: inline-block; padding: 6px 14px; border-radius: 6px;
@@ -47,6 +48,14 @@
   .hint { font-size: 12px; color: #555; margin-top: 8px; line-height: 1.6; }
   .status { font-size: 12px; color: #1f2937; margin-top: 8px; line-height: 1.6; }
   .warn { color: #b45309; font-size: 12px; margin-top: 10px; white-space: pre-line; }
+  .sub-title { font-size: 13px; font-weight: bold; margin: 14px 0 6px; }
+  .preview { overflow: auto; max-height: 230px; margin-top: 8px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fafafa; }
+  .preview:empty { display: none; }
+  .preview .cap { font-size: 11px; color: #555; padding: 4px 6px; }
+  .preview table { border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+  .preview td, .preview th { border: 1px solid #e5e7eb; padding: 2px 6px; background: #fff; }
+  .preview th { background: #f3f4f6; position: sticky; top: 0; }
+  .preview tr.hd td { background: #dcfce7; font-weight: bold; }
   .map-area { overflow: hidden; }
   #map svg { display: block; width: 100%; height: 98.4vh; min-height: 504px; overflow: visible; cursor: grab; touch-action: none; user-select: none; }
   #map svg.dragging { cursor: grabbing; }
@@ -120,7 +129,7 @@
       </div>
     </div>
 
-<div id="geoStatus" class="status"></div>
+    <div id="geoStatus" class="status"></div>
     <details style="margin-top:8px;">
       <summary style="font-size:12px;color:#555;cursor:pointer;">詳細設定（手動で読み込んだGeoJSON用）</summary>
       <div class="controls col" style="margin-top:12px;">
@@ -138,16 +147,26 @@
 
     <h2 style="margin-top:16px;">3. データ読込（Excel / CSV / TSV）</h2>
     <div class="controls col">
-      <label>ファイル（Excel / CSV / TSV）：<input type="file" id="xlsFile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv,text/csv,text/plain"></label>
-      <div id="xlsStatus" class="status" style="margin-top:0;">Excelは品目を選んで値データ欄へ展開、CSV / TSVは値データ欄へそのまま読み込みます。</div>
-      <label>品目：<select id="itemSel" disabled></select></label>
-      <div class="controls">
-        <span style="font-size:13px;">抽出単位：</span>
-        <label style="flex-direction:row;align-items:center;"><input type="radio" name="unit" value="pref" checked>&nbsp;都道府県</label>
-        <label style="flex-direction:row;align-items:center;"><input type="radio" name="unit" value="prefCity">&nbsp;都道府県と市町村</label>
-      </div>
-      <label>都道府県で絞り込み（市町村単位のとき）：<select id="xlsPref" disabled><option value="">全国（絞り込みなし）</option></select></label>
-      <div><button id="btnExtract" disabled>抽出して地図に反映</button></div>
+      <label>ファイル：<input type="file" id="xlsFile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,text/plain"></label>
+      <div id="xlsStatus" class="status" style="margin-top:0;">Excel・CSV・TSVを読み込むと、見出し行と列の対応を指定して値データ欄へ展開できます。</div>
+      <label>シート：<select id="sheetSel" disabled></select></label>
+      <label>見出し行（何行目か。0 = 見出しなし）：<input type="number" id="headRow" min="0" value="0" disabled style="width:110px;"></label>
+    </div>
+    <div id="preview" class="preview"></div>
+
+    <div class="sub-title">列の対応</div>
+    <div class="controls col">
+      <label>都道府県の列（任意）：<select id="colPref" disabled></select></label>
+      <label>市町村・地域名の列：<select id="colName" disabled></select></label>
+      <label>値の列：<select id="colVal" disabled></select></label>
+      <label>絞り込みの列（任意・例：品目）：<select id="colFilter" disabled></select></label>
+      <label>絞り込みの値：<select id="filterSel" disabled></select></label>
+    </div>
+    <div style="margin-top:10px;"><button id="btnExtract" disabled>抽出して地図に反映</button></div>
+    <div class="hint">
+      ・見出し行は自動で判定します。違う場合は行番号を変更してください。<br>
+      ・同じ地域の行は値を合算します。都道府県の列を指定すると、同名の市町村も区別できます。<br>
+      ・絞り込みの列を指定すると、選んだ値（例：品目名）の行だけを抽出します。
     </div>
 
     <h2 style="margin-top:16px;">4. 値データ（タブ区切り・貼付も可）</h2>
@@ -157,7 +176,7 @@
       <button id="btnClear" class="sub">クリア</button>
     </div>
     <div class="hint">
-      ・Excelから抽出した結果・CSV/TSVの内容は、この欄に展開されます（直接貼り付けて編集もできます）。<br>
+      ・抽出結果はこの欄に展開されます（直接貼り付けて編集もできます）。<br>
       ・列の順番は「都道府県・市町村・値」です。2列（地域名・値）でも入力できます。<br>
       ・都道府県と市町村の組み合わせで照合するため、同名の市町村も区別できます。<br>
       ・「東京」「大阪」のように県・府・都を省いた名前も照合できます。<br>
@@ -171,7 +190,7 @@
   <!-- 地図パネル -->
   <div class="panel map-area">
     <h2>地域マップ</h2>
-<input type="text" id="itemName" placeholder="品目名" style="width:100%;font-size:16px;font-weight:bold;padding:4px 6px;border:1px solid #ccc;border-radius:6px;margin:0 0 10px;">
+    <input type="text" id="itemName" placeholder="品目名" style="width:100%;font-size:16px;font-weight:bold;padding:4px 6px;border:1px solid #ccc;border-radius:6px;margin:0 0 10px;">
     <div id="map"></div>
     <div id="colorLegend" class="legend-row">
       <div id="bar" class="bar"></div>
@@ -309,13 +328,25 @@ const $okiShift = $("okiShift");
 // ===== ユーティリティ =====
 const fmt = n => n.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
 const norm = s => String(s).replace(/\s/g, "");
+const nfkc = s => String(s ?? "").normalize("NFKC").replace(/\s+/g, "");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const shortOf = name => /[県府都]$/.test(name) ? name.slice(0, -1) : name;
 const pushMap = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
 const prefKey = (pref, name) => norm(pref) + "|" + norm(name);
+const uniq = a => Array.from(new Set(a));
 const warnText = warnings => warnings.length
   ? "⚠ " + warnings.slice(0, 50).join("\n⚠ ") + (warnings.length > 50 ? `\n⚠ ほか${warnings.length - 50}件` : "")
   : "";
+
+// 数値として解釈できれば数値、できなければ null（桁区切り・全角・△▲の負数に対応）
+function parseNum(s) {
+  let t = nfkc(s).replace(/,/g, "");
+  if (t === "") return null;
+  let sign = 1;
+  if (/^[△▲]/.test(t)) { sign = -1; t = t.slice(1); }
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return sign * parseFloat(t);
+}
 
 // ===== テキスト読込（UTF-8優先、失敗時はShift_JIS） =====
 function readText(file, cb) {
@@ -907,6 +938,7 @@ function render() {
     `<g transform="translate(0 ${headH})">` +
     paths + prefPath + circleMarks + nameMarks + valueMarks +
     `</g></svg>`;
+
   // 凡例（色の凡例は 0（白）〜 最大値（濃い色））
   if (mode === "size") {
     $colorLegend.style.display = "none";
@@ -1063,111 +1095,278 @@ $map.addEventListener("wheel", e => {
 $map.addEventListener("dblclick", resetView);
 $("btnView").onclick = resetView;
 
-// ===== Excel読込（産出額データ → 値データ欄へ展開） =====
+// ===== データ読込（Excel / CSV / TSV：見出し行・列の対応を指定して抽出） =====
 (function () {
-  const HEADERS = ["市町村コード", "全国農業地域", "都道府県", "市町村", "種別", "部門", "品目", "産出額（千万円）", "全国順位", "県内順位"];
-  const VALUE_H = "産出額（千万円）";
-  const nx = s => String(s == null ? "" : s).normalize("NFKC").replace(/\s+/g, "");
-  const uniq = a => Array.from(new Set(a));
-  let xrows = [];
-  const $xs = $("xlsStatus"), $item = $("itemSel"), $xp = $("xlsPref"), $btn = $("btnExtract");
+  const $xs = $("xlsStatus"), $sheet = $("sheetSel"), $hr = $("headRow"), $prev = $("preview");
+  const $cPref = $("colPref"), $cName = $("colName"), $cVal = $("colVal");
+  const $cFilt = $("colFilter"), $fSel = $("filterSel"), $btn = $("btnExtract");
   const setXs = (m, err) => { $xs.textContent = m; $xs.style.color = err ? "#b45309" : ""; };
 
-  function parseCSV(text) {
-    const out = []; let row = [], cell = "", inQ = false;
+  let sheets = new Map(); // シート名 → 行の配列（各セルは文字列）
+  let cur = null;         // { rows, hdr, headers, data }
+
+  // 区切り文字の判定（タブ・カンマ・セミコロンのうち最も多いもの）
+  function detectDelim(text) {
+    const sample = text.slice(0, 10000).split(/\r?\n/).slice(0, 15).join("\n");
+    const cnt = d => sample.split(d).length - 1;
+    const best = ["\t", ",", ";"].reduce((a, b) => (cnt(b) > cnt(a) ? b : a));
+    return cnt(best) > 0 ? best : ",";
+  }
+
+  // 引用符・改行に対応した汎用パーサ
+  function parseDelimited(text, delim) {
+    const rows = []; let row = [], cell = "", q = false;
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
-      if (inQ) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inQ = false; } else cell += c; }
-      else if (c === '"') inQ = true;
-      else if (c === ",") { row.push(cell); cell = ""; }
-      else if (c === "\n") { row.push(cell); out.push(row); row = []; cell = ""; }
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ""; }
+      else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
       else if (c !== "\r") cell += c;
     }
-    if (cell !== "" || row.length) { row.push(cell); out.push(row); }
-    return out;
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows;
   }
 
-  function loadWorkbook(wb) {
-    const want = HEADERS.map(nx);
-    for (const name of wb.SheetNames) {
-      const table = parseCSV(XLSX.utils.sheet_to_csv(wb.Sheets[name], { FS: ",", RS: "\n", blankrows: false }));
-      for (let r = 0; r < Math.min(table.length, 50); r++) {
-        const cols = table[r].map(nx);
-        const idx = want.map(h => cols.indexOf(h));
-        if (!idx.every(i => i >= 0)) continue;
-        const data = [];
-        for (let k = r + 1; k < table.length; k++) {
-          const obj = {};
-          HEADERS.forEach((h, j) => { obj[h] = (table[k][idx[j]] == null ? "" : String(table[k][idx[j]])).trim(); });
-          if (HEADERS.every(h => obj[h] === "")) continue;
-          data.push(obj);
-        }
-        return { data, sheet: name };
-      }
+  // 見出し行の自動判定：文字列の多い行を先頭30行から探す（見つからなければ0＝見出しなし）
+  function guessHeaderRow(rows) {
+    const lim = Math.min(rows.length, 30);
+    const cnt = rows.slice(0, lim).map(r => r.filter(c => c !== "").length);
+    const maxNon = Math.max(0, ...cnt);
+    for (let i = 0; i < lim; i++) {
+      const nonEmpty = cnt[i];
+      const textCells = rows[i].filter(c => c !== "" && parseNum(c) === null).length;
+      if (nonEmpty >= 2 && nonEmpty >= maxNon * 0.6 && textCells >= nonEmpty * 0.6) return i + 1;
     }
-    return null;
+    return 0;
   }
 
-  const toNum = v => {
-    const s = String(v == null ? "" : v).normalize("NFKC").replace(/[,\s]/g, "");
-    return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : 0; // 非数字は0
+  // 列の数値率（データ行の先頭300行で判定）
+  const numRatio = (data, c) => {
+    let n = 0, ok = 0;
+    for (const r of data.slice(0, 300)) {
+      const s = (r[c] ?? "").trim();
+      if (!s) continue;
+      n++;
+      if (parseNum(s) !== null) ok++;
+    }
+    return n ? ok / n : 0;
   };
-  const unitVal = () => document.querySelector('input[name="unit"]:checked').value;
-  const syncPrefSel = () => { $xp.disabled = xrows.length === 0 || unitVal() !== "prefCity"; };
-  document.querySelectorAll('input[name="unit"]').forEach(r => r.addEventListener("change", syncPrefSel));
+
+  // 見出し名から列の対応を推測
+  function guessMapping(headers, data) {
+    const H = headers.map(h => nfkc(h));
+    const ratios = headers.map((_, i) => numRatio(data, i));
+    const pick = re => H.findIndex(h => re.test(h));
+
+    let pref = pick(/^(都道府県|県名|府県)$/);
+    if (pref < 0) pref = pick(/都道府県|県名/);
+
+    let name = pick(/^(市町村|市区町村|市町村名|市区町村名|地域|地域名|地区|名称|自治体|自治体名)$/);
+    if (name < 0) name = H.findIndex((h, i) => i !== pref && /市町村|市区町村|地域名|名称|地区/.test(h) && !/コード|code/i.test(h));
+    if (name < 0) name = H.findIndex((h, i) => i !== pref && h !== "" && ratios[i] < 0.5);
+    if (name < 0) name = 0;
+
+    const skip = i => i === pref || i === name || /コード|code|順位|番号|^no\.?$/i.test(H[i]);
+    const isNumCol = i => !skip(i) && ratios[i] >= 0.6;
+    let val = H.findIndex((h, i) => isNumCol(i) && /産出額|金額|数量|生産|面積|人口|件数|合計|総数|額|値|数/.test(h));
+    if (val < 0) {
+      val = -1;
+      headers.forEach((_, i) => { if (isNumCol(i)) val = i; });
+    }
+
+    const filt = H.findIndex((h, i) => i !== pref && i !== name && i !== val && /品目|種別|部門|区分|種類|項目|品種/.test(h));
+
+    return {
+      pref: pref < 0 ? "" : String(pref),
+      name: String(name),
+      val: val < 0 ? "" : String(val),
+      filt: filt < 0 ? "" : String(filt),
+    };
+  }
+
+  // 見出し行・シートに応じて列の候補と行データを作り直す
+  function refresh(autoHdr) {
+    const rows = sheets.get($sheet.value) || [];
+    if (!rows.length) return;
+    let hdr = autoHdr ? guessHeaderRow(rows) : (parseInt($hr.value, 10) || 0);
+    hdr = Math.max(0, Math.min(rows.length, hdr));
+    $hr.value = hdr;
+    $hr.disabled = false;
+
+    const width = Math.max(1, ...rows.slice(0, 500).map(r => r.length));
+    const hrow = hdr > 0 ? rows[hdr - 1] : [];
+    const headers = Array.from({ length: width }, (_, i) =>
+      (hrow[i] || "").replace(/\s+/g, " ").trim() || `列${i + 1}`);
+    const data = rows.slice(hdr).filter(r => r.some(c => c !== ""));
+
+    cur = { rows, hdr, headers, data };
+    fillCols();
+    renderPreview();
+    if (data.length === 0) setXs("データ行がありません。見出し行の指定を確認してください。", true);
+  }
+
+  function fillCols() {
+    const opt = (sel, withNone) => {
+      sel.innerHTML = "";
+      if (withNone) sel.add(new Option("（なし）", ""));
+      cur.headers.forEach((h, i) => sel.add(new Option(`${i + 1}列: ${h}`, String(i))));
+      sel.disabled = false;
+    };
+    opt($cPref, true);
+    opt($cName, false);
+    opt($cVal, false);
+    opt($cFilt, true);
+    const m = guessMapping(cur.headers, cur.data);
+    $cPref.value = m.pref;
+    $cName.value = m.name;
+    $cVal.value = m.val;
+    $cFilt.value = m.filt;
+    fillFilterVals();
+    updateBtn();
+  }
+
+  // 絞り込みの列が選ばれていれば、その列の値一覧を作る（先頭の値を初期選択）
+  function fillFilterVals() {
+    $fSel.innerHTML = "";
+    const fc = $cFilt.value;
+    if (fc === "" || !cur) {
+      $fSel.add(new Option("（絞り込みなし）", ""));
+      $fSel.disabled = true;
+      return;
+    }
+    const vals = uniq(cur.data.map(r => (r[+fc] || "").trim()).filter(Boolean));
+    vals.forEach(v => $fSel.add(new Option(v, v)));
+    if (vals.length === 0) $fSel.add(new Option("（値がありません）", ""));
+    $fSel.disabled = false;
+  }
+
+  function renderPreview() {
+    const rows = cur.rows.slice(0, 12);
+    const width = Math.min(cur.headers.length, 15);
+    let html = `<div class="cap">先頭${rows.length}行（緑の行＝見出し行）</div><table><tr><th>行</th>` +
+      Array.from({ length: width }, (_, i) => `<th>${i + 1}列</th>`).join("") + "</tr>";
+    rows.forEach((r, k) => {
+      const n = k + 1;
+      const cls = n === cur.hdr ? ' class="hd"' : "";
+      html += `<tr${cls}><td>${n}</td>` +
+        Array.from({ length: width }, (_, i) => `<td>${esc(r[i] || "")}</td>`).join("") + "</tr>";
+    });
+    html += "</table>";
+    $prev.innerHTML = rows.length ? html : "";
+  }
+
+  function updateBtn() {
+    $btn.disabled = !(cur && cur.data.length && $cName.value !== "" && $cVal.value !== "");
+  }
+
+  // 読込んだシート群をUIへ反映（データ行が見出しを持つシートを優先して選択）
+  function loadSheets(map, label) {
+    sheets = map;
+    $sheet.innerHTML = "";
+    for (const k of map.keys()) $sheet.add(new Option(k, k));
+    $sheet.disabled = map.size <= 1;
+    const pick = [...map.keys()].find(k => guessHeaderRow(map.get(k)) > 0) || [...map.keys()][0];
+    $sheet.value = pick;
+    refresh(true);
+    setXs(`${label} を読み込みました（シート ${map.size} 件）。見出し行と列の対応を確認してください。`);
+  }
 
   $("xlsFile").addEventListener("change", e => {
     const f = e.target.files[0];
     if (!f) return;
-    if (!/\.(xlsx|xlsm|xls)$/i.test(f.name)) {   // CSV / TSV / テキスト
-      readText(f, text => { $csv.value = text; render(); scheduleDetect(); setXs(`「${f.name}」を値データ欄に読み込みました。`); });
-      return;
-    }
-    if (typeof XLSX === "undefined") { setXs("Excel読込ライブラリ（SheetJS）を取得できませんでした。ネットワークを確認してください。", true); return; }
-    setXs("読み込み中…");
-    const reader = new FileReader();
-    reader.onload = ev => {
-      try {
-        const res = loadWorkbook(XLSX.read(new Uint8Array(ev.target.result), { type: "array" }));
-        if (!res) {
-          xrows = []; $item.innerHTML = ""; $item.disabled = true; $btn.disabled = true; syncPrefSel();
-          setXs("ヘッダー（" + HEADERS.join("／") + "）を含むシートが見つかりません。", true);
-          return;
-        }
-        xrows = res.data;
-        const items = uniq(xrows.map(r => r["品目"]).filter(Boolean));
-        const prefs = uniq(xrows.map(r => r["都道府県"]).filter(Boolean));
-        $item.innerHTML = ""; items.forEach(v => $item.add(new Option(v, v)));
-        $xp.innerHTML = ""; $xp.add(new Option("全国（絞り込みなし）", ""));
-        prefs.forEach(v => $xp.add(new Option(v, v)));
-        $item.disabled = $btn.disabled = items.length === 0;
-        syncPrefSel();
-        setXs(`読み込み完了：シート「${res.sheet}」 ${xrows.length}行／都道府県 ${prefs.length}／品目 ${items.length}`);
-      } catch (err) {
-        console.error(err);
-        setXs("読み込みに失敗しました：" + err.message, true);
+
+    if (/\.(xlsx|xlsm|xls)$/i.test(f.name)) {
+      if (typeof XLSX === "undefined") {
+        setXs("Excel読込ライブラリ（SheetJS）を取得できませんでした。ネットワークを確認してください。", true);
+        return;
       }
-    };
-    reader.readAsArrayBuffer(f);
+      setXs("読み込み中…");
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
+          const map = new Map();
+          for (const name of wb.SheetNames) {
+            const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "", raw: true, blankrows: false });
+            const rows = aoa
+              .map(r => r.map(c => (c == null ? "" : String(c)).trim()))
+              .filter(r => r.some(c => c !== ""));
+            if (rows.length) map.set(name, rows);
+          }
+          if (map.size === 0) throw new Error("データのあるシートがありません");
+          loadSheets(map, `Excel「${f.name}」`);
+        } catch (err) {
+          console.error(err);
+          setXs("読み込みに失敗しました：" + err.message, true);
+        }
+      };
+      reader.readAsArrayBuffer(f);
+    } else {
+      readText(f, text => {
+        try {
+          const delim = detectDelim(text);
+          const rows = parseDelimited(text.replace(/^\uFEFF/, ""), delim)
+            .map(r => r.map(c => c.trim()))
+            .filter(r => r.some(c => c !== ""));
+          if (rows.length === 0) throw new Error("データがありません");
+          loadSheets(new Map([[f.name, rows]]), `ファイル「${f.name}」（区切り：${delim === "\t" ? "タブ" : delim}）`);
+        } catch (err) {
+          setXs("読み込みに失敗しました：" + err.message, true);
+        }
+      });
+    }
   });
 
+  $sheet.addEventListener("change", () => refresh(true));
+  $hr.addEventListener("change", () => refresh(false));
+  $cPref.addEventListener("change", updateBtn);
+  $cName.addEventListener("change", updateBtn);
+  $cVal.addEventListener("change", updateBtn);
+  $cFilt.addEventListener("change", fillFilterVals);
+
+  // 抽出：列の対応に従って地域単位で合算し、値データ欄へ展開
   $btn.addEventListener("click", () => {
-    const item = $item.value, unit = unitVal(), pf = $xp.value;
+    if (!cur) return;
+    const pc = $cPref.value, nc = $cName.value, vc = $cVal.value;
+    const fc = $cFilt.value, fv = $fSel.value;
+    const clean = s => String(s ?? "").replace(/[\t\r\n]/g, " ").trim();
     const sums = new Map(), order = [];
-    for (const r of xrows) {
-      if (r["品目"] !== item || !r["都道府県"]) continue;
-      if (unit === "prefCity" && (!r["市町村"] || (pf && r["都道府県"] !== pf))) continue;
-      const key = unit === "pref" ? r["都道府県"] : r["都道府県"] + "\t" + r["市町村"];
+    let bad = 0;
+
+    for (const r of cur.data) {
+      if (fc !== "" && nfkc(r[+fc]) !== nfkc(fv)) continue;
+      const name = clean(r[+nc]);
+      if (!name) continue;
+      const pref = pc !== "" ? clean(r[+pc]) : "";
+      const raw = (r[+vc] || "").trim();
+      if (raw === "") continue;
+      const v = parseNum(raw);
+      if (v === null) { if (/\d/.test(raw)) bad++; continue; }
+      const key = pref ? pref + "\t" + name : name;
       if (!sums.has(key)) { sums.set(key, 0); order.push(key); }
-      sums.set(key, sums.get(key) + toNum(r[VALUE_H]));
+      sums.set(key, sums.get(key) + v);
     }
-    const head = unit === "pref" ? "都道府県\t" + VALUE_H : "都道府県\t市町村\t" + VALUE_H;
-    $csv.value = [head, ...order.map(k => k + "\t" + sums.get(k))].join("\n") + "\n";
-    $("title").textContent = `${item}（${unit === "pref" ? "都道府県別" : (pf || "全国") + "・市町村別"}）マップ（千万円）`;
-    $("itemName").value = item;
-    setXs(`「${item}」を ${order.length} 件抽出し、値データ欄に展開しました。`);
+
+    if (order.length === 0) {
+      setXs("抽出できる行がありませんでした。見出し行・列の対応・絞り込みを確認してください。", true);
+      return;
+    }
+
+    const head = pc !== "" ? "都道府県\t市町村\t値" : "地域\t値";
+    $csv.value = [head, ...order.map(k => k + "\t" + String(Math.round(sums.get(k) * 1e6) / 1e6))].join("\n") + "\n";
+
+    const label = fc !== "" && fv ? fv : (cur.headers[+vc] || "地域");
+    $("itemName").value = label;
+    $("title").textContent = `${label}マップ`;
+
+    let msg = `「${label}」を ${order.length} 件抽出し、値データ欄に展開しました（同名の地域は合算）。`;
+    if (bad > 0) msg += `　※数値でない値 ${bad} 件は除外しました。`;
+    setXs(msg, bad > 0);
     render();
-    scheduleDetect();   // 地図が「自動」ならCSVから島根県/都道府県/全国市町村を判定
+    scheduleDetect(); // 地図が「自動」ならCSVから島根県/都道府県/全国市町村を判定
   });
 })();
 
@@ -1264,11 +1463,12 @@ $("btnFolder").onclick = async () => {
     if (err.name !== "AbortError") $geoStatus.textContent = `フォルダの読込に失敗：${err.message}`;
   }
 };
+
 // ===== 初期化 =====
 (async function init() {
   fillMapSel();
   $csv.value = INITIAL_CSV;
-    await restoreFolder();
+  await restoreFolder();
   // MapGraph.htm#map=<id> でメニューから地図を指定して開く
   const hashId = decodeURIComponent((location.hash.match(/map=([^&]+)/) || [])[1] || "");
   const picked = MAP_REGISTRY.find(x => x.id === hashId);
